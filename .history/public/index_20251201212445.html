@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Demo Load Balancer & API CRUD</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { max-width: 800px; margin: auto; }
+        h2 { border-bottom: 2px solid #ccc; padding-bottom: 5px; }
+        .section { margin-bottom: 30px; padding: 15px; border: 1px solid #eee; border-radius: 5px; }
+        .button-group button { margin: 5px; padding: 10px 15px; cursor: pointer; }
+        ul { padding: 0; list-style: none; }
+        li { background: #f9f9f9; padding: 10px; margin-bottom: 5px; border-radius: 3px; }
+        .btn-small { padding: 5px 10px; margin-left: 5px; cursor: pointer; }
+        .completed { color: green; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Demo Load Balancer & API CRUD Tugas</h1>
+
+    <div class="section">
+        <h2>1. Status Load Balancer (Health Check)</h2>
+        <button onclick="checkStatus()">Cek Status LB</button>
+        <p>Server ID: <span id="server-id">...</span></p>
+        <p>Timestamp: <span id="timestamp">...</span></p>
+    </div>
+
+    <div class="section">
+        <h2>2. CRUD Tugas</h2>
+
+        <button onclick="getTasks()">Tampilkan Semua Tugas</button>
+
+        <h3>Tambah Tugas (POST)</h3>
+        <input id="new-title" type="text" placeholder="Judul Tugas">
+        <button onclick="createTask()">Tambah</button>
+
+        <h3>Daftar Tugas</h3>
+        <ul id="tasks-list"></ul>
+    </div>
+
+    <div class="section">
+        <h2>3. Log</h2>
+        <pre id="log-output" style="background:#000; color:#0f0; height:150px; padding:10px; overflow-y:scroll"></pre>
+    </div>
+
+</div>
+
+<script>
+const BASE_URL = "http://localhost:8000";
+const logBox = document.getElementById("log-output");
+
+function log(msg) {
+    const t = new Date().toLocaleTimeString();
+    logBox.innerHTML += `[${t}] ${msg}\n`;
+    logBox.scrollTop = logBox.scrollHeight;
+}
+
+async function checkStatus() {
+    log("GET /status ...");
+    const res = await fetch(`${BASE_URL}/status`);
+    const data = await res.json();
+    document.getElementById("server-id").textContent = data.server_id;
+    document.getElementById("timestamp").textContent = data.timestamp;
+    log("Status OK dari server " + data.server_id);
+}
+
+async function getTasks() {
+    log("GET /api/tasks ...");
+    const res = await fetch(`${BASE_URL}/api/tasks`);
+    const tasks = await res.json();
+
+    const ul = document.getElementById("tasks-list");
+    ul.innerHTML = "";
+
+    tasks.forEach(task => {
+        let li = document.createElement("li");
+
+        li.innerHTML = `
+            <strong>${task.title}</strong>
+            — <span class="${task.completed ? 'completed' : ''}">
+                ${task.completed ? "Selesai" : "Belum"}
+            </span>
+            <button class="btn-small" onclick="toggleComplete(${task.id}, ${task.completed})">
+                Toggle
+            </button>
+            <button class="btn-small" onclick="editTask(${task.id}, '${task.title}')">Edit</button>
+            <button class="btn-small" onclick="deleteTask(${task.id})" style="background:red; color:white">
+                Hapus
+            </button>
+        `;
+
+        ul.appendChild(li);
+    });
+    log("Loaded " + tasks.length + " tasks.");
+}
+
+async function createTask() {
+    const title = document.getElementById("new-title").value;
+    if (!title) return alert("Judul kosong!");
+
+    log("POST /api/tasks ...");
+
+    await fetch(`${BASE_URL}/api/tasks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title })
+    });
+
+    document.getElementById("new-title").value = "";
+    getTasks();
+}
+
+async function toggleComplete(id, status) {
+    log("PUT /api/tasks/" + id);
+
+    await fetch(`${BASE_URL}/api/tasks/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ completed: !status })
+    });
+
+    getTasks();
+}
+
+async function editTask(id, oldTitle) {
+    let newTitle = prompt("Ubah judul:", oldTitle);
+    if (!newTitle) return;
+
+    log("PUT /api/tasks/" + id);
+
+    await fetch(`${BASE_URL}/api/tasks/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: newTitle })
+    });
+
+    getTasks();
+}
+
+async function deleteTask(id) {
+    if (!confirm("Hapus tugas ini?")) return;
+
+    log("DELETE /api/tasks/" + id);
+
+    await fetch(`${BASE_URL}/api/tasks/${id}`, {
+        method: "DELETE"
+    });
+
+    getTasks();
+}
+</script>
+
+</body>
+</html>

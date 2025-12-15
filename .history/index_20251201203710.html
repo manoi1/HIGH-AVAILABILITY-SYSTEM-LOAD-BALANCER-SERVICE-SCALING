@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Demo Load Balancer & API CRUD</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { max-width: 800px; margin: auto; }
+        h2 { border-bottom: 2px solid #ccc; padding-bottom: 5px; }
+        .section { margin-bottom: 30px; padding: 15px; border: 1px solid #eee; border-radius: 5px; }
+        .button-group button { margin: 5px; padding: 10px 15px; cursor: pointer; }
+        #tasks-list { list-style: none; padding: 0; }
+        #tasks-list li { background: #f9f9f9; padding: 10px; margin-bottom: 5px; border-radius: 3px; }
+        .server-info { font-weight: bold; color: blue; }
+        .status-success { color: green; }
+        .status-error { color: red; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Demo Load Balancer & API CRUD Tugas</h1>
+
+    <div class="section">
+        <h2>1. Status Load Balancer (Health Check)</h2>
+        <div class="button-group">
+            <button onclick="checkStatus()">Cek Status LB (Port 8000/status)</button>
+        </div>
+        <p>Server ID yang melayani: <span id="server-id" class="server-info">...</span></p>
+        <p>Waktu Respons: <span id="timestamp">...</span></p>
+    </div>
+
+    <div class="section">
+        <h2>2. Operasi CRUD Tugas (/api/tasks)</h2>
+        <div class="button-group">
+            <button onclick="getTasks()">Tampilkan Semua Tugas (GET)</button>
+        </div>
+        
+        <div style="margin-top: 15px;">
+            <h3>Tambah Tugas Baru (POST)</h3>
+            <input type="text" id="new-title" placeholder="Judul Tugas Baru" style="padding: 8px; width: 60%; margin-right: 10px;">
+            <button onclick="createTask()">Tambah</button>
+        </div>
+
+        <h3 style="margin-top: 20px;">Daftar Tugas:</h3>
+        <ul id="tasks-list">
+            <li>Klik 'Tampilkan Semua Tugas' untuk memuat data.</li>
+        </ul>
+    </div>
+    
+    <div class="section">
+        <h2>3. Log Konsol</h2>
+        <pre id="log-output" style="background: #333; color: #fff; padding: 10px; height: 150px; overflow-y: scroll;"></pre>
+    </div>
+
+</div>
+
+<script>
+    const BASE_URL = 'http://localhost:80'; // Selalu arahkan ke Nginx Load Balancer!
+    const logOutput = document.getElementById('log-output');
+
+    // Fungsi untuk logging ke UI
+    function log(message, isError = false) {
+        const time = new Date().toLocaleTimeString();
+        logOutput.innerHTML += `<span class="${isError ? 'status-error' : 'status-success'}">[${time}] ${message}</span>\n`;
+        logOutput.scrollTop = logOutput.scrollHeight; // Scroll ke bawah
+    }
+
+    // Aksi 1: Cek Status / Load Balancing
+    async function checkStatus() {
+        log(`Mengirim GET request ke ${BASE_URL}/status...`);
+        try {
+            const response = await fetch(`${BASE_URL}/status`);
+            const data = await response.json();
+            
+            document.getElementById('server-id').textContent = data.server_id || 'N/A';
+            document.getElementById('timestamp').textContent = data.timestamp || 'N/A';
+            log(`Status Berhasil. Dilayani oleh Server ID: ${data.server_id}`, false);
+        } catch (error) {
+            log(`ERROR: Koneksi ke Load Balancer gagal. Pastikan Docker berjalan di Port 8000.`, true);
+        }
+    }
+
+    // Aksi 2: GET (Tampilkan Semua Tugas)
+    async function getTasks() {
+        log(`Mengirim GET request ke ${BASE_URL}/api/tasks...`);
+        try {
+            const response = await fetch(`${BASE_URL}/api/tasks`);
+            const data = await response.json();
+            
+            const ul = document.getElementById('tasks-list');
+            ul.innerHTML = '';
+            
+            if (data.length === 0) {
+                ul.innerHTML = '<li>Tidak ada tugas.</li>';
+            }
+            
+            data.forEach(task => {
+                // Tampilkan ID server di sini juga untuk melihat server mana yang mengambil data
+                const li = document.createElement('li');
+                li.innerHTML = `[ID: ${task.id}] <strong>${task.title}</strong> (Selesai: ${task.completed ? 'Ya' : 'Tidak'})`;
+                ul.appendChild(li);
+            });
+            log(`Berhasil memuat ${data.length} tugas.`, false);
+        } catch (error) {
+            log(`ERROR GET: ${error.message}`, true);
+        }
+    }
+
+    // Aksi 3: POST (Buat Tugas Baru)
+    async function createTask() {
+        const title = document.getElementById('new-title').value;
+        if (!title) {
+            alert('Judul tidak boleh kosong!');
+            return;
+        }
+
+        log(`Mengirim POST request ke ${BASE_URL}/api/tasks (Judul: ${title})...`);
+        try {
+            const response = await fetch(`${BASE_URL}/api/tasks`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ title: title })
+            });
+            const data = await response.json();
+            log(`Tugas berhasil dibuat (ID: ${data.id}).`, false);
+            document.getElementById('new-title').value = ''; // Kosongkan input
+            getTasks(); // Muat ulang daftar
+        } catch (error) {
+            log(`ERROR POST: ${error.message}`, true);
+        }
+    }
+</script>
+</body>
+</html>

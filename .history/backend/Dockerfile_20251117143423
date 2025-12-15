@@ -1,0 +1,22 @@
+# backend/Dockerfile
+
+# Menggunakan Node.js versi ringan
+FROM node:20-alpine
+
+# Set direktori kerja di dalam container
+WORKDIR /usr/src/app
+
+# Copy package.json dan package-lock.json (jika ada) untuk install dependency
+COPY package*.json ./
+
+# Install dependensi
+RUN npm install
+
+# Copy kode aplikasi
+COPY . .
+
+# Ekspos port yang digunakan oleh aplikasi (Port 3000)
+EXPOSE 3000
+
+# Perintah untuk menjalankan aplikasi
+CMD [ "npm", "start" ]

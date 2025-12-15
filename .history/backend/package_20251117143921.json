@@ -1,0 +1,12 @@
+{
+  "name": "backend-service",
+  "version": "1.0.0",
+  "description": "Simple CRUD API for Load Balancer Project",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

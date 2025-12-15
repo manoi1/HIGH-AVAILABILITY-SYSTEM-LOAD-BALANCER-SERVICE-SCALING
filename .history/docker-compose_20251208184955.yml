@@ -1,0 +1,50 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  # 1. Definisi Backend Service (API Stateless)
+  backend:
+    build: 
+      context: ./backend
+    # ... (bagian ports, volumes, restart tetap sama) ...
+    environment: # <<< Tambahkan bagian ini
+      # Variabel lingkungan untuk koneksi ke DB
+      DB_HOST: mysql
+      DB_USER: user
+      DB_PASSWORD: password
+      DB_NAME: tasksdb
+    depends_on:
+      - mysql # <<< Pastikan DB berjalan sebelum backend
+    restart: always
+
+  # 2. Definisi Load Balancer (Nginx)
+  loadbalancer:
+    # ... (tetap sama) ...
+    depends_on:
+      - backend
+    restart: always
+
+  # 3. Definisi Database Service (MySQL/MariaDB) <<< TAMBAHAN BARU
+  mysql:
+    image: mariadb:latest # Menggunakan MariaDB (kompatibel dengan MySQL)
+    environment:
+      # Konfigurasi variabel lingkungan untuk MariaDB
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: tasksdb
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+    ports:
+      # Optional: untuk debugging/akses dari host, jika tidak perlu bisa dihapus
+      - "3306:3306" 
+    volumes:
+      # Persistensi data: agar data tidak hilang saat container dihentikan/dibuat ulang
+      - db_data:/var/lib/mysql
+    restart: always
+
+networks:
+  default:
+    # Menggunakan bridge network default
+    external: false
+
+volumes: # <<< Tambahkan bagian ini untuk volume persistensi data
+  db_data:

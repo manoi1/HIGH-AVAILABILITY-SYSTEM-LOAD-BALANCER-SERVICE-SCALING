@@ -1,0 +1,30 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  # 1. Definisi Backend Service (Image yang akan kita buat)
+  backend:
+    build: 
+      context: ./backend # Lokasi Dockerfile Anda
+    ports:
+      # Kita tidak expose port 3000 ke host, hanya digunakan di internal network Docker
+      - "3000" 
+    volumes:
+      - ./backend:/app # Mounting kode, agar perubahan kode bisa diuji tanpa rebuild (opsional, tapi membantu)
+    restart: always
+
+  # 2. Definisi Load Balancer (Nginx)
+  loadbalancer:
+    image: nginx:latest
+    ports:
+      - "80:80" # Load balancer akan diakses melalui host port 80 (atau 8080 jika 80 terpakai)
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro # Mount konfigurasi Nginx baru (Langkah 3)
+    depends_on:
+      - backend # Pastikan backend berjalan sebelum loadbalancer
+    restart: always
+
+networks:
+  default:
+    # Menggunakan bridge network default
+    external: false

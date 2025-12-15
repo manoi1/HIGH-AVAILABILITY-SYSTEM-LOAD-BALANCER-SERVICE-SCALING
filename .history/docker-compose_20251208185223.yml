@@ -1,0 +1,61 @@
+# docker-compose.yml
+version: '3.8' # Baris ini boleh dihapus, tapi tidak menyebabkan error.
+
+services:
+  # 1. Definisi Backend Service (API Stateless)
+  backend:
+    build: 
+      context: ./backend
+    # Melengkapi bagian yang sebelumnya kosong
+    ports:
+      # Tidak diekspos ke host, hanya digunakan di internal network Docker
+      - "3000" 
+    volumes:
+      # Mounting kode, agar perubahan kode di folder backend/ dapat langsung diuji
+      - ./backend:/app 
+    environment:
+      # Variabel lingkungan untuk koneksi ke DB
+      DB_HOST: mysql      # MySQL di-resolve ke service 'mysql' di network Docker
+      DB_USER: user
+      DB_PASSWORD: password
+      DB_NAME: tasksdb
+    depends_on:
+      - mysql 
+    restart: always
+
+  # 2. Definisi Load Balancer (Nginx)
+  loadbalancer:
+    image: nginx:latest # <<< WAJIB ADA (Menggunakan image Nginx resmi)
+    ports:
+      # Load balancer akan diakses melalui host port 8000
+      - "8000:80" 
+    volumes:
+      # Mount konfigurasi Nginx baru, serta folder public untuk frontend
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro 
+      - ./public:/usr/share/nginx/html 
+    depends_on:
+      - backend 
+    restart: always
+
+  # 3. Definisi Database Service (MySQL/MariaDB)
+  mysql:
+    image: mariadb:latest 
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: tasksdb
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+    ports:
+      # Optional: untuk debugging/akses dari host, jika tidak perlu bisa dihapus
+      - "3306:3306" 
+    volumes:
+      # Persistensi data: agar data tidak hilang
+      - db_data:/var/lib/mysql
+    restart: always
+
+networks:
+  default:
+    external: false
+
+volumes:
+  db_data:

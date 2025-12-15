@@ -1,0 +1,56 @@
+version: "3.9"
+
+services:
+
+  nginx:
+    build: ./nginx
+    ports:
+      - "8000:80"
+    depends_on:
+      - backend
+    networks:
+      - lb-net
+
+  backend:
+    build: ./backend
+    depends_on:
+      - mysql
+    environment:
+      - DB_HOST=mysql
+      - DB_USER=root
+      - DB_PASSWORD=12345
+      - DB_NAME=tasks_db
+    networks:
+      - lb-net
+
+  mysql:
+    image: mysql:8
+    container_name: mysql-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 12345
+      MYSQL_DATABASE: tasks_db
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - lb-net
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: root
+      PMA_PASSWORD: 12345
+    depends_on:
+      - mysql
+    networks:
+      - lb-net
+
+networks:
+  lb-net:
+
+volumes:
+  mysql-data:
